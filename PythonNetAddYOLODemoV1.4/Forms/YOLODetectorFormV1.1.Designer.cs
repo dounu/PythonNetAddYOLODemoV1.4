@@ -430,17 +430,13 @@ namespace PythonNetAddYOLODemo
         private Button btnLoadFolder;
         private Button btnPrev;
         private Button btnNext;
-        private Button btnAutoPlay;
-        private NumericUpDown nudSpeed;
         private Label lblImageCounter;
         private Label lblStatus;
         private Label lblTime;
         private Label lblStats;
-        private Label lblSpeed;
         private OpenFileDialog openFileDialog;
         private FolderBrowserDialog folderBrowserDialog;
         private GroupBox configGroup;
-        private GroupBox carouselGroup;
         private Label lblModelPath;
         private TextBox txtModelPath;
         private Button btnBrowseModel;

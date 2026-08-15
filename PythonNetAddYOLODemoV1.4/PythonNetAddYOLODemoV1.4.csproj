@@ -34,8 +34,8 @@
     <Prefer32Bit>true</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="HslCommunication, Version=12.9.1.0, Culture=neutral, PublicKeyToken=3d72ad3b6b5ec0e3, processorArchitecture=MSIL">
-      <HintPath>..\packages\HslCommunication.12.9.1\lib\net451\HslCommunication.dll</HintPath>
+    <Reference Include="HslCommunication, Version=13.0.0.0, Culture=neutral, PublicKeyToken=3d72ad3b6b5ec0e3, processorArchitecture=MSIL">
+      <HintPath>..\packages\HslCommunication.13.0.0\lib\net451\HslCommunication.dll</HintPath>
     </Reference>
     <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
       <HintPath>..\packages\Newtonsoft.Json.13.0.1\lib\net45\Newtonsoft.Json.dll</HintPath>
@@ -56,10 +56,10 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="CommunicationConfigForm.cs">
+    <Compile Include="Forms\CommunicationConfigForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="CommunicationConfigForm.Designer.cs">
+    <Compile Include="Forms\CommunicationConfigForm.Designer.cs">
       <DependentUpon>CommunicationConfigForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Communication\CommunicationFactory.cs" />
@@ -67,13 +67,26 @@
     <Compile Include="Communication\UdpClient.cs" />
     <Compile Include="Communication\TcpClient.cs" />
     <Compile Include="Communication\TcpServer.cs" />
+    <Compile Include="Forms\Panels\UdpConfigPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\Panels\UdpConfigPanel.Designer.cs">
+      <DependentUpon>UdpConfigPanel.cs</DependentUpon>
+    </Compile>
     <Compile Include="Interfaces\ICommunication.cs" />
-    <Compile Include="YOLODetectorFormV1.1.cs">
+    <Compile Include="Forms\Panels\TcpConfigPanel.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\Panels\TcpConfigPanel.Designer.cs">
+      <DependentUpon>TcpConfigPanel.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\YOLODetectorFormV1.1.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="YOLODetectorFormV1.1.Designer.cs">
+    <Compile Include="Forms\YOLODetectorFormV1.1.Designer.cs">
       <DependentUpon>YOLODetectorFormV1.1.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\Panels\IProtocolPanel.cs" />
     <Compile Include="Interfaces\IPythonManager.cs" />
     <Compile Include="Interfaces\IYOLODetector.cs" />
     <Compile Include="Models\DetectionResult.cs" />
@@ -81,11 +94,14 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Python\PythonManager.cs" />
     <Compile Include="Python\YOLODetector.cs" />
-    <Compile Include="Services\ImageProcessor.cs" />
+    <Compile Include="Interfaces\ImageProcessor.cs" />
     <Compile Include="Services\PerformanceMonitor.cs" />
     <Compile Include="Utils\ColorHelper.cs" />
-    <EmbeddedResource Include="CommunicationConfigForm.resx">
+    <EmbeddedResource Include="Forms\CommunicationConfigForm.resx">
       <DependentUpon>CommunicationConfigForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\Panels\UdpConfigPanel.resx">
+      <DependentUpon>UdpConfigPanel.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
@@ -96,6 +112,9 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="Forms\Panels\TcpConfigPanel.resx">
+      <DependentUpon>TcpConfigPanel.cs</DependentUpon>
+    </EmbeddedResource>
     <None Include="packages.config" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
@@ -110,5 +129,6 @@
   <ItemGroup>
     <None Include="App.config" />
   </ItemGroup>
+  <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -17,15 +17,73 @@ V1.4
 
 
 
+文件结构
 
-资料：
-1.使用ultralytics官方平台训练模型， https://platform.ultralytics.com/xun001/datasets/ylr-yolotrain 
+PythonNetAddYOLODemo/
+│
+├── Program.cs                            # 程序入口（Main 方法）
+├── App.config                            # 应用配置（可选）
+├── PythonNetAddYOLODemo.csproj           # 项目文件
+│
+├── 📁 Communication/                     # 通信模块实现
+│   ├── CommunicationFactory.cs           # 通信工厂（CreateServer / CreateClient）
+│   ├── TcpServer.cs                      # TCP 服务端（.NET 原生）
+│   ├── TcpClient.cs                      # TCP 客户端（.NET 原生）
+│   ├── UdpServer.cs                      # UDP 服务端（.NET 原生）
+│   └── UdpClient.cs                      # UDP 客户端（.NET 原生）
+│
+├── 📁 Forms/                             # 窗体与用户控件
+│   ├── CommunicationConfigForm.cs        # 通信配置窗体逻辑
+│   ├── CommunicationConfigForm.Designer.cs # 通信配置窗体设计器
+│   ├── CommunicationConfigForm.resx      # 通信配置窗体资源
+│   ├── YOLODetectorForm.cs               # 主窗体逻辑
+│   ├── YOLODetectorForm.Designer.cs      # 主窗体设计器
+│   ├── YOLODetectorForm.resx             # 主窗体资源
+│   └── 📁 Panels/                        # 协议配置用户控件
+│       ├── IProtocolPanel.cs             # 协议面板统一接口
+│       ├── TcpConfigPanel.cs             # TCP 配置用户控件
+│       ├── UdpConfigPanel.cs             # UDP 配置用户控件
+│       └── FinsConfigPanel.cs            # FINS 配置用户控件（占位）
+│
+├── 📁 Interfaces/                        # 接口定义层
+│   ├── ICommunication.cs                 # 通信接口（基础/服务端/客户端）
+│   ├── IYOLODetector.cs                  # YOLO 检测器接口
+│   ├── IPythonManager.cs                 # Python 环境管理接口
+│   └── IImageProcessor.cs                # 图像处理接口
+│
+├── 📁 Models/                            # 数据模型
+│   └── DetectionResult.cs                # 检测结果模型（含 DetectionItem、ImageSize、PerformanceData）
+│
+├── 📁 Python/                            # Python 环境与检测器实现
+│   ├── PythonManager.cs                  # Python 环境管理（单例）
+│   └── YOLODetector.cs                   # YOLO 检测器实现
+│
+├── 📁 Services/                          # 服务层实现
+│   └── PerformanceMonitor.cs             # 性能监控
+│
+├── 📁 Utils/                             # 工具类
+│   └── ColorHelper.cs                    # 缺陷类型 → 颜色映射
+│
+├── 📁 Resources/                         # 资源文件（根目录下）
+│   └── Icons/
+│       └── app.ico
+│
+├── 📁 Config/                            # 配置文件（根目录下）
+│   └── python_config.json                # Python 路径配置
+│
+├── 📁 bin/                               # 编译输出（自动生成）
+│   └── Debug/ 或 Release/
+│
+└── 📁 obj/                               # 中间文件（自动生成）
 
 
 NuGet包管理
 	1.安装Python.DotNet
 	2.安装 HslCommunication
 
+
+资料：
+1.使用ultralytics官方平台训练模型， https://platform.ultralytics.com/xun001/datasets/ylr-yolotrain 
 
 
 

@@ -7,26 +7,35 @@ namespace PythonNetAddYOLODemo.Communication
     {
         TcpServer,
         TcpClient,
-        //UdpServer,
-        //UdpClient
+        UdpServer,
+        UdpClient
     }
 
     public static class CommunicationFactory
     {
-        public static ICommunication Create(CommunicationMode mode, IPAddress ip, int port)
+        public static IServerCommunication CreateServer(CommunicationMode mode, IPAddress ip, int port)
         {
             switch (mode)
             {
                 case CommunicationMode.TcpServer:
                     return new TcpServer(ip, port);
+                case CommunicationMode.UdpServer:
+                    return new UdpServer(ip, port);
+                default:
+                    throw new NotSupportedException($"不支持的服务器模式: {mode}");
+            }
+        }
+
+        public static IClientCommunication CreateClient(CommunicationMode mode, IPAddress ip, int port)
+        {
+            switch (mode)
+            {
                 case CommunicationMode.TcpClient:
                     return new TcpClient(ip, port);
-                //case CommunicationMode.UdpServer:
-                //    return new UdpServer(ip, port);
-                //case CommunicationMode.UdpClient:
-                //    return new UdpClient(ip, port);
+                case CommunicationMode.UdpClient:
+                    return new UdpClient(ip, port);
                 default:
-                    throw new NotSupportedException("不支持的通信模式");
+                    throw new NotSupportedException($"不支持的客户端模式: {mode}");
             }
         }
     }

@@ -1,14 +1,20 @@
-﻿using HslCommunication.Enthernet;
-using System;
+﻿using System;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace PythonNetAddYOLODemo.Communication
 {
-    public class TcpClient : ICommunication
+    /// <summary>
+    /// TCP 客户端（基于 System.Net.Sockets）
+    /// </summary>
+    public class TcpClient : IClientCommunication
     {
-        private NetPlainSocket _socket;
+        private System.Net.Sockets.TcpClient _client;
         private bool _isConnected = false;
+        private CancellationTokenSource _cts;
 
         public IPAddress IPAddress { get; set; }
         public int Port { get; set; }
@@ -30,20 +36,18 @@ namespace PythonNetAddYOLODemo.Communication
         {
             if (_isConnected) return;
             if (IPAddress == null) throw new InvalidOperationException("IPAddress 未设置");
+
             try
             {
-                _socket = new NetPlainSocket(IPAddress.ToString(), Port);
-                _socket.ReceivedData += Socket_ReceivedData;
-                var result = _socket.ConnectServer();
-                if (result.IsSuccess)
-                {
-                    _isConnected = true;
-                    ConnectionStatusChanged?.Invoke(this, true);
-                }
-                else
-                {
-                    throw new Exception(result.Message);
-                }
+                _client = new System.Net.Sockets.TcpClient();
+                _client.Connect(IPAddress, Port);
+                _isConnected = true;
+                _cts = new CancellationTokenSource();
+
+                // 启动接收循环
+                Task.Run(() => ReceiveLoop(_cts.Token));
+
+                ConnectionStatusChanged?.Invoke(this, true);
             }
             catch (Exception ex)
             {
@@ -51,19 +55,35 @@ namespace PythonNetAddYOLODemo.Communication
             }
         }
 
-        private void Socket_ReceivedData(byte[] data)
+        private async Task ReceiveLoop(CancellationToken token)
         {
-            DataReceived?.Invoke(this, data);
+            byte[] buffer = new byte[8192];
+            try
+            {
+                var stream = _client.GetStream();
+                while (!token.IsCancellationRequested)
+                {
+                    int n = await stream.ReadAsync(buffer, 0, buffer.Length, token);
+                    if (n <= 0) break;
+
+                    byte[] data = new byte[n];
+                    Buffer.BlockCopy(buffer, 0, data, 0, n);
+                    DataReceived?.Invoke(this, data);
+                }
+            }
+            catch { }
+            finally
+            {
+                _isConnected = false;
+                ConnectionStatusChanged?.Invoke(this, false);
+            }
         }
 
         public void Disconnect()
         {
-            if (_socket != null)
-            {
-                _socket.ConnectClose();
-                _socket.ReceivedData -= Socket_ReceivedData;
-                _socket = null;
-            }
+            _cts?.Cancel();
+            try { _client?.Close(); } catch { }
+            _client = null;
             _isConnected = false;
             ConnectionStatusChanged?.Invoke(this, false);
         }
@@ -71,20 +91,11 @@ namespace PythonNetAddYOLODemo.Communication
         public void Send(byte[] data)
         {
             if (!_isConnected) throw new InvalidOperationException("未连接");
-            var result = _socket.SendData(data);
-            if (!result.IsSuccess)
-                throw new Exception($"发送失败: {result.Message}");
+            _client.GetStream().Write(data, 0, data.Length);
         }
 
-        public void SendString(string message)
-        {
-            byte[] data = Encoding.UTF8.GetBytes(message);
-            Send(data);
-        }
+        public void SendString(string message) => Send(Encoding.UTF8.GetBytes(message));
 
-        public void Dispose()
-        {
-            Disconnect();
-        }
+        public void Dispose() => Disconnect();
     }
 }

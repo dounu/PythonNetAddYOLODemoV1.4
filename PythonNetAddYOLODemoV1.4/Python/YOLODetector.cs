@@ -133,8 +133,8 @@ namespace PythonNetAddYOLODemo.Python
         /// </summary>
         public async Task<DetectionResult> DetectAsync(Bitmap image)
         {
-            //return await Task.Run(() => Detect(image));
-            return Detect(image);
+            return await Task.Run(() => Detect(image));
+            //return Detect(image);
         }
         public string GetDetectorInfo()
         {

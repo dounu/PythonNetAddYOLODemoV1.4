@@ -1,17 +1,25 @@
-﻿using HslCommunication.Core.Net;
-using HslCommunication.Enthernet;
-using System;
-using System.Collections.Generic;
+﻿using System;
+using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace PythonNetAddYOLODemo.Communication
 {
-    public class TcpServer : ICommunication
+    /// <summary>
+    /// TCP 服务端（基于 System.Net.Sockets）
+    /// </summary>
+    public class TcpServer : IServerCommunication
     {
-        private CommunicationServer _server;
+        private TcpListener _listener;
         private bool _isRunning = false;
-        private List<PipeSession> _sessions = new List<PipeSession>(); // 在线会话列表
+        private CancellationTokenSource _cts;
+
+        // 已连接客户端列表（Key = 远程端点字符串）
+        private ConcurrentDictionary<string, System.Net.Sockets.TcpClient> _clients
+            = new ConcurrentDictionary<string, System.Net.Sockets.TcpClient>();
 
         public IPAddress IPAddress { get; set; }
         public int Port { get; set; }
@@ -19,52 +27,31 @@ namespace PythonNetAddYOLODemo.Communication
         public event EventHandler<byte[]> DataReceived;
         public event EventHandler<bool> ConnectionStatusChanged;
 
-        public bool IsConnected => _isRunning;
+        /// <summary>
+        /// 客户端状态变化事件（true=上线，false=下线，消息为客户端端点描述）
+        /// </summary>
+        public event EventHandler<(bool Connected, string RemoteEndPoint)> ClientStatusChanged;
+
+        public bool IsRunning => _isRunning;
 
         public TcpServer(IPAddress ip, int port)
         {
             IPAddress = ip;
             Port = port;
-            _server = new CommunicationServer();
-            _server.OnClientOnline += Server_OnClientOnline;
-            _server.OnClientOffline += Server_OnClientOffline;
-            _server.OnPipeMessageReceived += Server_OnPipeMessageReceived;
         }
 
-        /// <summary>
-        /// 客户端上线
-        /// </summary>
-        /// <param name="server"></param>
-        /// <param name="session"></param>
-        private void Server_OnClientOnline(object server, PipeSession session)
+        public void ServerStart()
         {
-            lock (_sessions) { _sessions.Add(session); }
-        }
-        /// <summary>
-        /// 客户端下线
-        /// </summary>
-        /// <param name="server"></param>
-        /// <param name="session"></param>
-        private void Server_OnClientOffline(object server, PipeSession session)
-        {
-            lock (_sessions) { _sessions.Remove(session); }
-        }
-        /// <summary>
-        ///     
-        /// </summary>
-        /// <param name="session"></param>
-        /// <param name="buffer"></param>
-        private void Server_OnPipeMessageReceived(PipeSession session, byte[] buffer)
-        {
-            DataReceived?.Invoke(this, buffer);
-        }
-
-        public void Connect()
-        {
+            if (_isRunning) return;
             try
             {
-                _server.ServerStart(Port);
+                _listener = new TcpListener(IPAddress, Port);
+                _listener.Start();
                 _isRunning = true;
+                _cts = new CancellationTokenSource();
+
+                Task.Run(() => AcceptLoop(_cts.Token));
+
                 ConnectionStatusChanged?.Invoke(this, true);
             }
             catch (Exception ex)
@@ -73,32 +60,88 @@ namespace PythonNetAddYOLODemo.Communication
             }
         }
 
-        public void Disconnect()
+        /// <summary>接受客户端连接的循环</summary>
+        private async Task AcceptLoop(CancellationToken token)
         {
-            _server.ServerClose();
-            _isRunning = false;
-            lock (_sessions) { _sessions.Clear(); }
-            ConnectionStatusChanged?.Invoke(this, false);
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    var client = await _listener.AcceptTcpClientAsync();
+                    string key = client.Client.RemoteEndPoint?.ToString() ?? "未知";
+                    _clients[key] = client;
+
+                    // ★ 通知客户端上线
+                    ClientStatusChanged?.Invoke(this, (true, key));
+
+                    // 每个客户端独立启动接收循环
+                    Task.Run(() => ReceiveLoop(client, key, token));
+                }
+                catch (ObjectDisposedException) { break; }
+                catch (Exception) { }
+            }
         }
 
-        // 广播给所有客户端
-        public void Send(byte[] data)
+        /// <summary>单个客户端的接收循环</summary>
+        private async Task ReceiveLoop(System.Net.Sockets.TcpClient client, string key, CancellationToken token)
         {
-            lock (_sessions)
+            byte[] buffer = new byte[8192];
+            try
             {
-                foreach (var session in _sessions)
+                var stream = client.GetStream();
+                while (!token.IsCancellationRequested)
                 {
-                    try { session.Communication.Send(data); } catch { }
+                    int n = await stream.ReadAsync(buffer, 0, buffer.Length, token);
+                    if (n <= 0) break; // 客户端正常关闭连接
+
+                    byte[] data = new byte[n];
+                    Buffer.BlockCopy(buffer, 0, data, 0, n);
+                    DataReceived?.Invoke(this, data);
+                }
+            }
+            catch (OperationCanceledException) { /* 服务端主动关闭 */ }
+            catch (Exception) { /* 客户端异常断开 */ }
+            finally
+            {
+                // ★ 清理并通知客户端下线
+                _clients.TryRemove(key, out _);
+                try { client.Close(); } catch { }
+
+                // 只有当服务端还在运行时才通知（避免服务端关闭时误报）
+                if (_isRunning)
+                {
+                    ClientStatusChanged?.Invoke(this, (false, key));
                 }
             }
         }
 
-        public void SendString(string message)
+        public void ServerClose()
         {
-            byte[] data = Encoding.UTF8.GetBytes(message);
-            Send(data);
+            if (!_isRunning) return;
+            _isRunning = false;  // 先置 false，避免 ReceiveLoop 中误触发客户端下线事件
+            _cts?.Cancel();
+
+            try { _listener?.Stop(); } catch { }
+
+            foreach (var c in _clients.Values)
+            {
+                try { c.Close(); } catch { }
+            }
+            _clients.Clear();
+
+            ConnectionStatusChanged?.Invoke(this, false);
         }
 
-        public void Dispose() => Disconnect();
+        public void Send(byte[] data)
+        {
+            foreach (var c in _clients.Values)
+            {
+                try { c.GetStream().Write(data, 0, data.Length); } catch { }
+            }
+        }
+
+        public void SendString(string message) => Send(Encoding.UTF8.GetBytes(message));
+
+        public void Dispose() => ServerClose();
     }
 }

@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+
 namespace PythonNetAddYOLODemo
 {
     public partial class YOLODetectorForm : Form
@@ -17,7 +18,6 @@ namespace PythonNetAddYOLODemo
         // 图片列表相关
         private List<string> _imagePaths = new List<string>();
         private int _currentImageIndex = -1;
-        private bool _isAutoPlaying = false;
         private bool _isBatchDetecting = false;
 
         // 检测结果缓存（用于批量检测）
@@ -57,7 +57,6 @@ namespace PythonNetAddYOLODemo
             {
                 UpdateStatus("正在初始化 YOLO 检测器...");
                 await Task.Run(() => _detector.Initialize());
-                //_detector.Initialize();
                 UpdateStatus($"检测器初始化成功");
                 btnLoadImage.Enabled = true;
                 btnLoadFolder.Enabled = true;
@@ -102,16 +101,11 @@ namespace PythonNetAddYOLODemo
 
         private void LoadImagesFromFolder(string folderPath)
         {
-            // 定义支持的图片扩展名（已全部转为小写，便于比较）
             var extensions = new[] { ".jpg", ".jpeg", ".png", ".bmp", ".tiff" };
 
-            // 获取指定文件夹下的所有文件路径（不递归子目录）
-            // 然后过滤出扩展名在支持列表中的文件，最后转为 List<string>
-            _imagePaths = Directory.GetFiles(folderPath, "*.*")           // 获取所有文件
-                .Where(f => extensions.Contains(                         // 条件筛选
-                    Path.GetExtension(f).ToLower()                       // 取扩展名并转小写   Path.GetExtension(f)：获取文件扩展名，例如 "image.jpg" → ".jpg"。
-                ))                                                       //                    ToLower()：转小写，确保比较时忽略大小写（例如 .JPG 和 .jpg 都能匹配）。
-                .ToList();                                               // 转换为列表
+            _imagePaths = Directory.GetFiles(folderPath, "*.*")
+                .Where(f => extensions.Contains(Path.GetExtension(f).ToLower()))
+                .ToList();
 
             if (_imagePaths.Count == 0)
             {
@@ -141,7 +135,7 @@ namespace PythonNetAddYOLODemo
                 int index = i;
                 var pic = new PictureBox
                 {
-                    Image = System.Drawing.Image.FromFile(_imagePaths[i]),
+                    Image = Image.FromFile(_imagePaths[i]),
                     Size = new Size(80, 80),
                     SizeMode = PictureBoxSizeMode.Zoom,
                     BorderStyle = BorderStyle.FixedSingle,
@@ -152,14 +146,8 @@ namespace PythonNetAddYOLODemo
                 };
                 pic.Click += (s, e) =>
                 {
-                    // ?.	空条件运算符。如果左侧为 null，则整个表达式直接返回 null
-                    // 尝试将事件发送者（s）转换为 PictureBox，并获取其 Tag 属性的字符串表示，
-                    // 然后尝试将其解析为整数。如果转换和解析都成功，则将结果存入 idx 变量。
-                    // 若任一环节失败（如 s 不是 PictureBox、Tag 为 null 或不是有效数字），则条件为 false。
                     if (int.TryParse((s as PictureBox)?.Tag?.ToString(), out int idx))
                     {
-                        // 如果解析成功，idx 即为该缩略图对应的图片索引
-                        // 例如：跳转到该索引的图片
                         _currentImageIndex = idx;
                         DisplayImageAtIndex(idx);
                     }
@@ -169,6 +157,7 @@ namespace PythonNetAddYOLODemo
 
             UpdateThumbnailHighlight();
         }
+
         /// <summary>
         /// 更新缩略图高亮
         /// </summary>
@@ -185,8 +174,6 @@ namespace PythonNetAddYOLODemo
                 }
             }
         }
-
-        // 
 
         /// <summary>
         /// 图片显示
@@ -213,20 +200,20 @@ namespace PythonNetAddYOLODemo
 
             // 更新计数
             lblImageCounter.Text = $"{index + 1} / {_imagePaths.Count}";
+
+            // 更新缩略图高亮
             UpdateThumbnailHighlight();
 
             // 检查是否有缓存结果
             if (_resultCache.TryGetValue(imagePath, out DetectionResult cachedResult))
             {
                 _currentResult = cachedResult;
-                // 使用统一方法更新 UI
                 UpdateUIWithResult(cachedResult);
             }
             else
             {
                 _currentResult = null;
-                // 清除显示
-                //UpdateUIWithResult(null);
+                UpdateUIWithResult(null);
             }
 
             UpdateStatus($"显示: {Path.GetFileName(imagePath)} ({index + 1}/{_imagePaths.Count})");
@@ -247,34 +234,6 @@ namespace PythonNetAddYOLODemo
             DisplayImageAtIndex(newIndex);
         }
 
-        private void BtnAutoPlay_Click(object sender, EventArgs e)
-        {
-            if (_imagePaths.Count < 2)
-            {
-                MessageBox.Show("至少需要2张图片才能自动播放", "提示",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            _isAutoPlaying = !_isAutoPlaying;
-            if (_isAutoPlaying)
-            {
-                autoPlayTimer.Interval = (int)(nudSpeed.Value * 1000);
-                autoPlayTimer.Start();
-                btnAutoPlay.Text = "⏹ 停止播放";
-                btnAutoPlay.BackColor = Color.LightCoral;
-                btnPrev.Enabled = false;
-                btnNext.Enabled = false;
-            }
-            else
-            {
-                autoPlayTimer.Stop();
-                btnAutoPlay.Text = "▶ 自动播放";
-                btnAutoPlay.BackColor = Color.LightGreen;
-                btnPrev.Enabled = true;
-                btnNext.Enabled = true;
-            }
-        }
 
         private void AutoPlayTimer_Tick(object sender, EventArgs e)
         {
@@ -291,13 +250,25 @@ namespace PythonNetAddYOLODemo
 
             if (e.Delta > 0)
             {
-                // 向上滚动 - 上一张
                 BtnPrev_Click(null, null);
             }
             else if (e.Delta < 0)
             {
-                // 向下滚动 - 下一张
                 BtnNext_Click(null, null);
+            }
+        }
+
+        // ========== 同步检测方法 ==========
+        private DetectionResult DetectImageSync(string imagePath)
+        {
+            if (!_detector.IsInitialized)
+                return DetectionResult.CreateError("检测器未初始化");
+            if (!_detector.IsLoadModel)
+                return DetectionResult.CreateError("模型未加载");
+
+            using (var image = new Bitmap(imagePath))
+            {
+                return _detector.Detect(image);
             }
         }
 
@@ -317,61 +288,10 @@ namespace PythonNetAddYOLODemo
             }
 
             string currentPath = _imagePaths[_currentImageIndex];
-
-            // 检查缓存
-            //if (_resultCache.ContainsKey(currentPath))
-            //{
-            //    _currentResult = _resultCache[currentPath];
-            //    DisplayResults(_currentResult);
-            //    DrawDetectionBoxes(_currentResult);
-            //    UpdateStatus($"使用缓存结果: {Path.GetFileName(currentPath)}");
-            //    return;
-            //}
-
             await DetectSingleImage(currentPath);
         }
 
-        /// <summary>
-        /// 同步执行检测，返回检测结果（不更新 UI，不缓存）
-        /// </summary>
-        private DetectionResult DetectImageSync(string imagePath)
-        {
-            if (!_detector.IsInitialized)
-                return DetectionResult.CreateError("检测器未初始化");
-            if (!_detector.IsLoadModel)
-                return DetectionResult.CreateError("模型未加载");
-
-            using (var image = new Bitmap(imagePath))
-            {
-                //return _detector.Detect(image);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var result = _detector.Detect(image);
-                sw.Stop();
-                if (result.Success)
-                {
-                    _resultCache[imagePath] = result;
-                    _currentResult = result;
-
-                    _performanceMonitor.RecordDetection(sw.ElapsedMilliseconds);
-                    result.Performance.DetectionTimeMs = sw.ElapsedMilliseconds;
-
-                    // 统一更新 UI
-                    this.Invoke(new Action(() => UpdateUIWithResult(result)));
-                    //UpdateUIWithResult(result);
-                    UpdateStatus($"检测完成！耗时: {sw.ElapsedMilliseconds}ms, 发现 {result.TotalDetections} 个缺陷");
-                }
-                else
-                {
-                    MessageBox.Show($"检测失败: {result.ErrorMessage}", "错误",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    UpdateStatus("检测失败");
-                }
-                return result;
-
-            }
-        }
-
-        // ==========  DetectSingleImage（异步） ==========
+        // ========== DetectSingleImage（异步） ==========
         private async Task DetectSingleImage(string imagePath)
         {
             btnDetect.Enabled = false;
@@ -380,8 +300,27 @@ namespace PythonNetAddYOLODemo
 
             try
             {
-                await Task.Run(() => DetectImageSync(imagePath));
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var result = await Task.Run(() => DetectImageSync(imagePath));
+                sw.Stop();
 
+                if (result.Success)
+                {
+                    _resultCache[imagePath] = result;
+                    _currentResult = result;
+
+                    _performanceMonitor.RecordDetection(sw.ElapsedMilliseconds);
+                    result.Performance.DetectionTimeMs = sw.ElapsedMilliseconds;
+
+                    UpdateUIWithResult(result);
+                    UpdateStatus($"检测完成！耗时: {sw.ElapsedMilliseconds}ms, 发现 {result.TotalDetections} 个缺陷");
+                }
+                else
+                {
+                    MessageBox.Show($"检测失败: {result.ErrorMessage}", "错误",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UpdateStatus("检测失败");
+                }
             }
             catch (Exception ex)
             {
@@ -393,46 +332,9 @@ namespace PythonNetAddYOLODemo
                 btnDetect.Enabled = true;
                 btnDetectAll.Enabled = true;
             }
-
-
-            //try
-            //{
-            //    var sw = System.Diagnostics.Stopwatch.StartNew();
-            //    var result = await Task.Run(() => DetectImageSync(imagePath));
-            //    sw.Stop();
-
-            //    if (result.Success)
-            //    {
-            //        _resultCache[imagePath] = result;
-            //        _currentResult = result;
-
-            //        _performanceMonitor.RecordDetection(sw.ElapsedMilliseconds);
-            //        result.Performance.DetectionTimeMs = sw.ElapsedMilliseconds;
-
-            //        // 统一更新 UI
-            //        UpdateUIWithResult(result);
-            //        UpdateStatus($"检测完成！耗时: {sw.ElapsedMilliseconds}ms, 发现 {result.TotalDetections} 个缺陷");
-            //    }
-            //    else
-            //    {
-            //        MessageBox.Show($"检测失败: {result.ErrorMessage}", "错误",
-            //            MessageBoxButtons.OK, MessageBoxIcon.Error);
-            //        UpdateStatus("检测失败");
-            //    }
-            //}
-            //catch (Exception ex)
-            //{
-            //    MessageBox.Show($"检测异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            //    UpdateStatus("检测异常");
-            //}
-            //finally
-            //{
-            //    btnDetect.Enabled = true;
-            //    btnDetectAll.Enabled = true;
-            //}
         }
 
-        // ========== 批量检测 ==========
+        // ========== 批量检测按钮 ==========
         private async void BtnDetectAll_Click(object sender, EventArgs e)
         {
             if (_imagePaths.Count == 0 || _isBatchDetecting) return;
@@ -463,6 +365,7 @@ namespace PythonNetAddYOLODemo
             for (int i = 0; i < total; i++)
             {
                 string path = _imagePaths[i];
+
                 try
                 {
                     using (var img = new Bitmap(path))
@@ -470,28 +373,30 @@ namespace PythonNetAddYOLODemo
                         var sw_DetectAll = System.Diagnostics.Stopwatch.StartNew();
                         var result = await Task.Run(() => _detector.Detect(img));
                         sw_DetectAll.Stop();
+
                         if (result.Success)
                         {
                             _resultCache[path] = result;
                             successCount++;
+                            _performanceMonitor.RecordDetection(sw_DetectAll.ElapsedMilliseconds);
                             result.Performance.DetectionTimeMs = sw_DetectAll.ElapsedMilliseconds;
-                            // 更新 UI
-                            if (i == _currentImageIndex)
-                            {
+
+                            // 如果当前显示的是这张图片，更新 UI
+                            //if (i == _currentImageIndex)
+                            //{
                                 _currentResult = result;
-                                _currentImage = img;
                                 UpdateUIWithResult(result);
-                                _currentImageIndex++;
-                            }
+                            //}
                         }
-                        _performanceMonitor.RecordDetection(sw_DetectAll.ElapsedMilliseconds);
                     }
                 }
                 catch (Exception ex)
                 {
                     UpdateStatus($"检测失败 [{i + 1}/{total}]: {Path.GetFileName(path)} - {ex.Message}");
                 }
+
                 completed++;
+
                 // 更新进度
                 if (completed % 5 == 0 || completed == total)
                 {
@@ -501,17 +406,16 @@ namespace PythonNetAddYOLODemo
 
             sw.Stop();
 
-            // 显示当前图片的结果
-            //if (_currentImageIndex >= 0 && _currentImageIndex < _imagePaths.Count)
-            //{
-            //    string currentPath = _imagePaths[_currentImageIndex];
-            //    if (_resultCache.TryGetValue(currentPath, out DetectionResult cachedResult))
-            //    {
-            //        _currentResult = cachedResult;
-            //        DisplayResults(cachedResult);
-            //        DrawDetectionBoxes(cachedResult);
-            //    }
-            //}
+            // 最后更新当前图片的显示
+            if (_currentImageIndex >= 0 && _currentImageIndex < _imagePaths.Count)
+            {
+                string currentPath = _imagePaths[_currentImageIndex];
+                if (_resultCache.TryGetValue(currentPath, out DetectionResult cachedResult))
+                {
+                    _currentResult = cachedResult;
+                    UpdateUIWithResult(cachedResult);
+                }
+            }
 
             UpdateStatus($"批量检测完成！共 {total} 张，成功 {successCount} 张，耗时 {sw.ElapsedMilliseconds}ms");
 
@@ -522,7 +426,7 @@ namespace PythonNetAddYOLODemo
         }
 
         /// <summary>
-        /// 显示和绘制
+        /// 显示和绘制（更新列表）
         /// </summary>
         /// <param name="result">检测结果数据</param>
         private void DisplayResults(DetectionResult result)
@@ -580,7 +484,6 @@ namespace PythonNetAddYOLODemo
             try
             {
                 await Task.Run(() => _detector.LoadModel(modelPath));
-                //_detector.LoadModel(modelPath);
                 UpdateStatus($"模型加载成功: {Path.GetFileName(modelPath)}");
                 MessageBox.Show($"模型加载成功！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -622,22 +525,21 @@ namespace PythonNetAddYOLODemo
                 UpdateStatus("配置更新失败");
             }
         }
+
+        // ========== 通信功能 ==========
         private void BtnCommunication_Click(object sender, EventArgs e)
         {
             if (_commForm == null || _commForm.IsDisposed)
             {
                 _commForm = new CommunicationConfigForm();
                 _commForm.DetectionRequested += OnDetectionRequested;
-                // 窗体关闭时（真正关闭），取消订阅并置 null
                 _commForm.FormClosed += (s, args) =>
                 {
                     _commForm.DetectionRequested -= OnDetectionRequested;
                     _commForm = null;
                 };
             }
-            // 显示窗口（如果是隐藏状态则显示）
             _commForm.Show();
-            // 如果窗口最小化，恢复正常
             if (_commForm.WindowState == FormWindowState.Minimized)
                 _commForm.WindowState = FormWindowState.Normal;
             _commForm.BringToFront();
@@ -652,12 +554,10 @@ namespace PythonNetAddYOLODemo
                     return Encoding.UTF8.GetBytes("错误: 没有有效图片");
 
                 string imagePath = _imagePaths[_currentImageIndex];
-
                 var result = DetectImageSync(imagePath);
 
                 if (result.Success)
                 {
-                    // 更新 UI（通信检测也显示结果）
                     this.Invoke(new Action(() => UpdateUIWithResult(result)));
                     string reply = $"检测完成，发现 {result.TotalDetections} 个缺陷";
                     return Encoding.UTF8.GetBytes(reply);
@@ -673,8 +573,6 @@ namespace PythonNetAddYOLODemo
             }
         }
 
-
-        // ========== 辅助方法 ==========
         // ========== 统一 UI 更新方法 ==========
         /// <summary>
         /// 更新 UI 显示检测结果（包括列表、检测框、耗时标签）
@@ -684,14 +582,8 @@ namespace PythonNetAddYOLODemo
         {
             if (result == null)
             {
-                // 清除检测结果列表
+                // 只清除结果列表和耗时标签，保留当前图片
                 listBoxResults.Items.Clear();
-                // 清除检测框（显示原图）
-                if (_currentImage != null)
-                {
-                    pictureBox.Image?.Dispose();
-                    pictureBox.Image = new Bitmap(_currentImage);
-                }
                 lblTime.Text = "上次检测耗时: -- ms";
                 lblTime.ForeColor = Color.Green;
                 return;
@@ -703,7 +595,6 @@ namespace PythonNetAddYOLODemo
             // 更新检测框绘制
             if (_currentImage != null)
             {
-                // 从缓存结果绘制
                 var displayImage = _imageProcessor.DrawDetectionBoxes(_currentImage, result);
                 if (pictureBox.Image != null && pictureBox.Image != _currentImage)
                 {
@@ -712,11 +603,13 @@ namespace PythonNetAddYOLODemo
                 pictureBox.Image = displayImage;
             }
 
-            // 更新耗时标签（DisplayResults 已更新，但额外刷新颜色）
+            // 更新耗时标签
             lblTime.Text = $"检测耗时: {result.Performance?.DetectionTimeMs ?? 0} ms";
             lblTime.ForeColor = (result.Performance?.DetectionTimeMs ?? 0) < 100 ? Color.Green :
                                (result.Performance?.DetectionTimeMs ?? 0) < 300 ? Color.Orange : Color.Red;
         }
+
+        // ========== 辅助方法 ==========
         private void UpdateStatus(string message)
         {
             if (lblStatus.InvokeRequired)
@@ -741,15 +634,19 @@ namespace PythonNetAddYOLODemo
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            // 1. 停止所有定时器
             autoPlayTimer?.Stop();
             statsTimer?.Stop();
 
-            // 3. 释放图像资源
             if (_currentImage != null) { _currentImage.Dispose(); _currentImage = null; }
             if (pictureBox.Image != null) { pictureBox.Image.Dispose(); pictureBox.Image = null; }
 
-            // 4. 强制垃圾回收
+            // 关闭通信窗体（如果打开）
+            if (_commForm != null && !_commForm.IsDisposed)
+            {
+                _commForm.Close();
+                _commForm = null;
+            }
+
             GC.Collect();
             GC.WaitForPendingFinalizers();
 
