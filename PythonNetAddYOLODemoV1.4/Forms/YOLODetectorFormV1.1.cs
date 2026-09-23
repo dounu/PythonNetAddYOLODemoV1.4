@@ -294,9 +294,12 @@ namespace PythonNetAddYOLODemo
         // ========== DetectSingleImage（异步） ==========
         private async Task DetectSingleImage(string imagePath)
         {
+            btnDetect.Enabled = false;
+            btnDetectAll.Enabled = false;
+            UpdateStatus($"正在检测: {Path.GetFileName(imagePath)}...");
 
+            try
             {
-                //return _detector.Detect(image);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var result = await Task.Run(() => DetectImageSync(imagePath));
                 sw.Stop();
